@@ -20,7 +20,7 @@
     "immutability-helper": "^3.1.1",
     "memfs": "^4.x",
     "migrate": "^1.8.0",
-    "mongodb": "^6.0.0",
+    "mongodb": "^7.9.0",
     "nodemailer": "^9.1.1",
     "nodemailer-stub": "^1.2.1",
     "pdfkit": "^0.15.0",
