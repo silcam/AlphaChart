@@ -114,7 +114,7 @@ Notes:
 - Optional additions, deliberately left out of the first pass: a `build` job
   (`tsc` + `vite build`) to catch unresolvable imports, and coverage upload
   (`yarn coverage` already works).
-- Small cleanup while in `vitest.config.ts`: the `**/*puppeteer*` exclude is
+- Small cleanup while in `vitest.config.mts`: the `**/*puppeteer*` exclude is
   vestigial — no such files exist.
 
 ---
