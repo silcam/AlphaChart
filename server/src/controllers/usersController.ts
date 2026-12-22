@@ -5,6 +5,7 @@ import {
   LoginAttempt,
   toPublicUser,
   StoredUser,
+  validEmail,
   validPassword
 } from "../../../client/src/models/User";
 import UserData from "../storage/UserData";
@@ -48,10 +49,10 @@ export default function usersController(app: Express) {
   });
 
   addPostHandler(app, "/users/resendConfirmation", async req => {
-    const email = req.body.email;
+    const email = requireStringEmail(req.body.email);
     const locale: Locale = req.session!.locale || "en";
 
-    const unverifiedUser = last(await UnverifiedUserData.findByEmail(email));
+    const unverifiedUser = last(await UnverifiedUserData.findByTypedEmail(email));
     if (unverifiedUser) await sendNewUserMail(unverifiedUser, locale);
     return { email };
   });
@@ -78,6 +79,7 @@ export default function usersController(app: Express) {
 
   addPostHandler(app, "/users/login", async req => {
     const loginAttempt: LoginAttempt = req.body;
+    requireStringEmail(loginAttempt.email);
     const user = await login(loginAttempt);
     req.session!.userId = `${user._id}`;
     return currentUserResponse(user);
@@ -109,8 +111,12 @@ export default function usersController(app: Express) {
       "email",
       "name"
     ]);
-    if (userUpdate.email && !(await verifyUniqueEmail(userUpdate.email)))
-      throw { status: 422, response: { errorCode: APIError.EmailInUse } };
+    if (userUpdate.email !== undefined) {
+      if (!validEmail(userUpdate.email))
+        throw { status: 422, response: { error: "Invalid_email" } };
+      if (!(await verifyUniqueEmail(userUpdate.email)))
+        throw { status: 422, response: { errorCode: APIError.EmailInUse } };
+    }
 
     Object.assign(user, userUpdate);
 
@@ -157,7 +163,9 @@ export default function usersController(app: Express) {
   });
 
   addPostHandler(app, "/users/resetPassword", async req => {
-    const user = await UserData.userByEmail(req.body.email);
+    const user = await UserData.userByTypedEmail(
+      requireStringEmail(req.body.email)
+    );
     if (!user)
       throw { status: 422, response: { errorCode: APIError.NoSuchEmail } };
 
@@ -170,6 +178,14 @@ export default function usersController(app: Express) {
 
     return { success: true };
   });
+}
+
+// An email from a request body goes into a Mongo query as is, so an object
+// such as {"$ne": null} would be read as a query operator. Refuse anything
+// that is not a string.
+function requireStringEmail(email: unknown): string {
+  if (typeof email !== "string") throw { status: 422 };
+  return email;
 }
 
 async function currentUserResponse(user: StoredUser) {
