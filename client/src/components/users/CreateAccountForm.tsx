@@ -30,7 +30,7 @@ export default function CreateAccountForm(props: IProps) {
 
   const createAccount = async () => {
     const newUser: NewUser = {
-      email,
+      email: email.trim(),
       password,
       name: displayName
     };
@@ -39,7 +39,7 @@ export default function CreateAccountForm(props: IProps) {
       setErrors(errors);
     } else {
       const success = await save(newUser);
-      if (success) props.accountCreated(email);
+      if (success) props.accountCreated(newUser.email);
     }
   };
 

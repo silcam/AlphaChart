@@ -2,7 +2,8 @@ import {
   NewUser,
   UnverifiedUser,
   validationErrors,
-  NewUnverifiedUser
+  NewUnverifiedUser,
+  normalizeEmail
 } from "../../../client/src/models/User";
 import { createPassword, createHash } from "../common/password";
 import UserData from "../storage/UserData";
@@ -13,9 +14,11 @@ import { Locale } from "../../../client/src/i18n/i18n";
 export type NewUnverifiedUserErrorType = "Invalid" | "AlreadyExists";
 
 export default async function newUnverifiedUser(
-  user: NewUser,
+  rawUser: NewUser,
   locale: Locale
 ): Promise<UnverifiedUser> {
+  // An email that is not a string becomes "", which fails validation below.
+  const user = { ...rawUser, email: normalizeEmail(rawUser.email) ?? "" };
   const existing = await UserData.userByEmail(user.email);
   if (existing)
     throw {

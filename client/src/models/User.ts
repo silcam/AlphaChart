@@ -80,6 +80,15 @@ const MAX_EMAIL_LENGTH = 254;
 // domain needs a dot. Apostrophes stay allowed, as in o'brien@example.com.
 const EMAIL_PATTERN = /^[^\s@,;:"<>()\[\]\\]+@[^\s@,;:"<>()\[\]\\]+\.[^\s@,;:"<>()\[\]\\.]+$/;
 
+// New signups arrive with stray whitespace (pasted or autofilled), so the
+// email is trimmed before it is checked and stored. Only signup does this:
+// some existing accounts were stored with a trailing space, and login,
+// password reset and lookups match the stored string exactly.
+// Anything that is not a string is not an email: undefined.
+export function normalizeEmail(email: unknown): string | undefined {
+  return typeof email === "string" ? email.trim() : undefined;
+}
+
 export function validEmail(email: unknown): email is string {
   return (
     typeof email === "string" &&

@@ -393,6 +393,46 @@ test("Signup with a list of addresses is refused and sends no mail", async () =>
   expect(iwm.sentMailsCount()).toBe(0);
 });
 
+test("Signup trims whitespace around the email", async () => {
+  expect.assertions(4);
+  iwm.flushMails();
+  const response = await notLoggedInAgent()
+    .post(apiPath("/users"))
+    .send({
+      email: "  trimmed-signup@pm.me \t",
+      name: "Maddy",
+      password: "maddymaddymaddy"
+    });
+  expect(response.status).toBe(200);
+  expect(iwm.lastMail().to).toEqual(["trimmed-signup@pm.me"]);
+  const stored = await UnverifiedUserData.findByEmail("trimmed-signup@pm.me");
+  expect(stored).toHaveLength(1);
+  expect(stored[0].email).toBe("trimmed-signup@pm.me");
+});
+
+test("Signup with a padded copy of an existing email is refused", async () => {
+  expect.assertions(2);
+  const response = await notLoggedInAgent()
+    .post(apiPath("/users"))
+    .send({
+      email: "titus@yahoo.com ",
+      name: "Titus again",
+      password: "maddymaddymaddy"
+    });
+  expect(response.status).toBe(422);
+  expect(response.body.error).toBe("User_exists");
+});
+
+test("Updating to a padded email is refused, not trimmed", async () => {
+  expect.assertions(2);
+  const agent = await loggedInAgent();
+  const response = await agent
+    .post(apiPath("/users/777777777777777777777777/update"))
+    .send({ email: "rt@yahoo.com " });
+  expect(response.status).toBe(422);
+  expect(response.body).toEqual({ error: "Invalid_email" });
+});
+
 async function submitNewUser(agent: request.Agent) {
   const response = await agent.post(apiPath("/users")).send({
     email: "madeleine@pm.me",

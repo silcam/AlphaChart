@@ -1,4 +1,4 @@
-import { validEmail } from "./User";
+import { normalizeEmail, validEmail } from "./User";
 import { test, expect } from "vitest";
 
 test.each([
@@ -46,4 +46,18 @@ test("validEmail rejects non-strings", () => {
   expect(validEmail(null)).toBe(false);
   expect(validEmail(["a@x.com", "b@y.com"])).toBe(false);
   expect(validEmail({ length: 20 })).toBe(false);
+});
+
+test("normalizeEmail trims surrounding whitespace", () => {
+  expect(normalizeEmail("  alice@example.com \t\n")).toBe("alice@example.com");
+  expect(normalizeEmail("alice@example.com")).toBe("alice@example.com");
+});
+
+test("normalizeEmail leaves inner whitespace for validEmail to reject", () => {
+  expect(validEmail(normalizeEmail(" alice @example.com "))).toBe(false);
+});
+
+test("normalizeEmail returns undefined for non-strings", () => {
+  expect(normalizeEmail(undefined)).toBeUndefined();
+  expect(normalizeEmail(["a@x.com"])).toBeUndefined();
 });
