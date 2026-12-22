@@ -349,6 +349,26 @@ test("Can't update email to another user's email", async () => {
   expect(response.body.errorCode).toBe(APIError.EmailInUse);
 });
 
+test.each([
+  ["a comma-separated list", "rt@yahoo.com, victim@example.com"],
+  ["a display name", "Titus <rt@yahoo.com>"],
+  ["an empty string", ""],
+  ["an array", ["rt@yahoo.com", "victim@example.com"]]
+])("Can't update email to %s", async (_, email) => {
+  expect.assertions(3);
+  const agent = await loggedInAgent();
+  const response = await agent
+    .post(apiPath("/users/777777777777777777777777/update"))
+    .send({ email });
+  expect(response.status).toBe(422);
+  expect(response.body).toEqual({ error: "Invalid_email" });
+
+  const login = await notLoggedInAgent()
+    .post(apiPath("/users/login"))
+    .send({ email: "titus@yahoo.com", password: "minecraft" });
+  expect(login.status).toBe(200);
+});
+
 test("Can't update other users", async () => {
   expect.assertions(1);
   const agent = await loggedInAgent("Lucy");
@@ -356,6 +376,21 @@ test("Can't update other users", async () => {
     .post(apiPath("/users/777777777777777777777777/update"))
     .send({ name: "RT!" });
   expect(response.status).toBe(401);
+});
+
+test("Signup with a list of addresses is refused and sends no mail", async () => {
+  expect.assertions(3);
+  iwm.flushMails();
+  const response = await notLoggedInAgent()
+    .post(apiPath("/users"))
+    .send({
+      email: "madeleine@pm.me, victim@example.com",
+      name: "Maddy",
+      password: "maddymaddymaddy"
+    });
+  expect(response.status).toBe(422);
+  expect(response.body).toEqual({ error: "Invalid_email" });
+  expect(iwm.sentMailsCount()).toBe(0);
 });
 
 async function submitNewUser(agent: request.Agent) {

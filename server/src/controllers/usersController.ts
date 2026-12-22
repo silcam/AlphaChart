@@ -5,6 +5,7 @@ import {
   LoginAttempt,
   toPublicUser,
   StoredUser,
+  validEmail,
   validPassword
 } from "../../../client/src/models/User";
 import UserData from "../storage/UserData";
@@ -109,8 +110,12 @@ export default function usersController(app: Express) {
       "email",
       "name"
     ]);
-    if (userUpdate.email && !(await verifyUniqueEmail(userUpdate.email)))
-      throw { status: 422, response: { errorCode: APIError.EmailInUse } };
+    if (userUpdate.email !== undefined) {
+      if (!validEmail(userUpdate.email))
+        throw { status: 422, response: { error: "Invalid_email" } };
+      if (!(await verifyUniqueEmail(userUpdate.email)))
+        throw { status: 422, response: { errorCode: APIError.EmailInUse } };
+    }
 
     Object.assign(user, userUpdate);
 
