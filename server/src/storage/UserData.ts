@@ -22,6 +22,16 @@ async function userByEmail(email: string): Promise<StoredUser | null> {
   return collection.findOne({ email });
 }
 
+// For an email someone typed (login, password reset): the exact string first,
+// so accounts stored with a trailing space still match, then the trimmed
+// string, because signup trims before storing.
+async function userByTypedEmail(email: string): Promise<StoredUser | null> {
+  const exact = await userByEmail(email);
+  if (exact) return exact;
+  const trimmed = email.trim();
+  return trimmed === email ? null : userByEmail(trimmed);
+}
+
 async function userByPasswordResetKey(key: string): Promise<StoredUser | null> {
   log.log(`[Query] READ User by Password Reset Key`);
   const collection = await userCollection();
@@ -55,6 +65,7 @@ export default {
   users,
   user,
   userByEmail,
+  userByTypedEmail,
   userByPasswordResetKey,
   createUser,
   update,

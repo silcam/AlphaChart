@@ -37,6 +37,14 @@ async function markVerified(_id: ObjectId): Promise<void> {
 //   collection.deleteOne({ verification });
 // }
 
+// Like UserData.userByTypedEmail: exact string first, then trimmed.
+async function findByTypedEmail(email: string): Promise<UnverifiedUser[]> {
+  const exact = await findByEmail(email);
+  if (exact.length > 0) return exact;
+  const trimmed = email.trim();
+  return trimmed === email ? [] : findByEmail(trimmed);
+}
+
 async function removeOld(timestamp: number) {
   log.log(`[Query] DELETE Unverified Users older than: ${timestamp}`);
   const collection = await unverfiedUserCollection();
@@ -51,6 +59,7 @@ export default {
   create,
   find,
   findByEmail,
+  findByTypedEmail,
   markVerified,
   // remove,
   removeOld

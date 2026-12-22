@@ -8,7 +8,7 @@ export type LoginErrorType = "Invalid" | "Unverified";
 export default async function login(
   loginAttempt: LoginAttempt
 ): Promise<StoredUser> {
-  const user = await UserData.userByEmail(loginAttempt.email);
+  const user = await UserData.userByTypedEmail(loginAttempt.email);
   if (user) {
     if (
       checkPassword(loginAttempt.password, user.passwordHash, user.passwordSalt)
@@ -16,7 +16,7 @@ export default async function login(
       return user;
     throw { status: 401, response: { error: "Invalid_login" } };
   } else {
-    const unverifiedUsers = await UnverifiedUserData.findByEmail(
+    const unverifiedUsers = await UnverifiedUserData.findByTypedEmail(
       loginAttempt.email
     );
     if (unverifiedUsers.length > 0)

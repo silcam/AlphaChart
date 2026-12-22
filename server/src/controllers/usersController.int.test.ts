@@ -2,6 +2,8 @@ import request from "supertest";
 import app from "../app";
 import Data from "../storage/Data";
 import UnverifiedUserData from "../storage/UnverifiedUserData";
+import UserData from "../storage/UserData";
+import { createPassword } from "../common/password";
 import { loggedInAgent, notLoggedInAgent } from "../testHelper";
 import { apiPath, APIError } from "../../../client/src/api/Api";
 import { interactsWithMail as iwm } from "nodemailer-stub";
@@ -431,6 +433,82 @@ test("Updating to a padded email is refused, not trimmed", async () => {
     .send({ email: "rt@yahoo.com " });
   expect(response.status).toBe(422);
   expect(response.body).toEqual({ error: "Invalid_email" });
+});
+
+test("Padded signup email still logs in, resends and resets when typed padded", async () => {
+  const agent = notLoggedInAgent();
+  let response = await agent.post(apiPath("/users")).send({
+    email: "phone-user@pm.me ",
+    name: "Phone",
+    password: "phonephonephone"
+  });
+  expect(response.status).toBe(200);
+
+  // Typed padded again before verifying: told it's unverified, and resend works.
+  response = await agent
+    .post(apiPath("/users/login"))
+    .send({ email: "phone-user@pm.me ", password: "phonephonephone" });
+  expect(response.status).toBe(401);
+  expect(response.body).toEqual({ error: "Account_not_verified" });
+  iwm.flushMails();
+  response = await agent
+    .post(apiPath("/users/resendConfirmation"))
+    .send({ email: "phone-user@pm.me " });
+  expect(response.status).toBe(200);
+  expect(iwm.lastMail().to).toEqual(["phone-user@pm.me"]);
+
+  const verification = /\/users\/verify\/(.+?)"/.exec(iwm.lastMail().content)![1];
+  response = await agent.post(apiPath("/users/verify")).send({ verification });
+  expect(response.status).toBe(200);
+
+  for (const email of ["phone-user@pm.me ", "phone-user@pm.me"]) {
+    response = await notLoggedInAgent()
+      .post(apiPath("/users/login"))
+      .send({ email, password: "phonephonephone" });
+    expect(response.status).toBe(200);
+  }
+
+  iwm.flushMails();
+  response = await agent
+    .post(apiPath("/users/resetPassword"))
+    .send({ email: "phone-user@pm.me " });
+  expect(response.status).toBe(200);
+  expect(iwm.lastMail().to).toEqual(["phone-user@pm.me"]);
+});
+
+test("Account stored with a trailing space still logs in and resets exactly", async () => {
+  const { hash, salt } = createPassword("legacylegacy");
+  await UserData.createUser({
+    name: "Legacy",
+    email: "legacy@pm.me ",
+    passwordHash: hash,
+    passwordSalt: salt
+  });
+
+  const response = await notLoggedInAgent()
+    .post(apiPath("/users/login"))
+    .send({ email: "legacy@pm.me ", password: "legacylegacy" });
+  expect(response.status).toBe(200);
+  expect(response.body.currentUser.email).toBe("legacy@pm.me ");
+
+  iwm.flushMails();
+  const reset = await notLoggedInAgent()
+    .post(apiPath("/users/resetPassword"))
+    .send({ email: "legacy@pm.me " });
+  expect(reset.status).toBe(200);
+  expect(iwm.sentMailsCount()).toBe(1);
+});
+
+test.each([
+  ["/users/login", { email: { $gt: "" }, password: "minecraft" }],
+  ["/users/resetPassword", { email: { $ne: null } }],
+  ["/users/resendConfirmation", { email: { $ne: null } }],
+  ["/users/login", { email: ["titus@yahoo.com"], password: "minecraft" }]
+])("%s refuses an email that is not a string", async (path, body) => {
+  iwm.flushMails();
+  const response = await notLoggedInAgent().post(apiPath(path)).send(body);
+  expect(response.status).toBe(422);
+  expect(iwm.sentMailsCount()).toBe(0);
 });
 
 async function submitNewUser(agent: request.Agent) {

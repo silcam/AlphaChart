@@ -76,14 +76,16 @@ const MAX_EMAIL_LENGTH = 254;
 // 5322, because the address goes straight to the mailer as a recipient, and
 // the mailer reads "a@x.com, b@y.com" as two recipients and parses quotes,
 // comments and angle brackets. So no whitespace, commas, semicolons, colons,
-// double quotes, angle or square brackets, parentheses or backslashes, and the
+// double quotes, angle or square brackets, parentheses, backslashes or control
+// characters (which the mailer drops, leaving no recipient), and the
 // domain needs a dot. Apostrophes stay allowed, as in o'brien@example.com.
-const EMAIL_PATTERN = /^[^\s@,;:"<>()\[\]\\]+@[^\s@,;:"<>()\[\]\\]+\.[^\s@,;:"<>()\[\]\\.]+$/;
+const EMAIL_PATTERN = /^[^\s\x00-\x1f\x7f@,;:"<>()\[\]\\]+@[^\s\x00-\x1f\x7f@,;:"<>()\[\]\\]+\.[^\s\x00-\x1f\x7f@,;:"<>()\[\]\\.]+$/;
 
 // New signups arrive with stray whitespace (pasted or autofilled), so the
 // email is trimmed before it is checked and stored. Only signup does this:
-// some existing accounts were stored with a trailing space, and login,
-// password reset and lookups match the stored string exactly.
+// some existing accounts were stored with a trailing space, so login,
+// password reset and resend try the exact typed string first and only then
+// the trimmed one (UserData.userByTypedEmail).
 // Anything that is not a string is not an email: undefined.
 export function normalizeEmail(email: unknown): string | undefined {
   return typeof email === "string" ? email.trim() : undefined;

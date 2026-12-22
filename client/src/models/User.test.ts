@@ -34,11 +34,27 @@ test.each([
   expect(validEmail(email)).toBe(false);
 });
 
-test("validEmail rejects addresses over 254 characters", () => {
-  const local = "a".repeat(64);
-  const domain = `${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.com`;
-  expect(validEmail(`${local}@${domain}`)).toBe(false);
-  expect(validEmail(`${local}@example.com`)).toBe(true);
+test("validEmail accepts 254 characters and rejects 255", () => {
+  const address = (length: number) => {
+    const suffix = "@example.com";
+    return "a".repeat(length - suffix.length) + suffix;
+  };
+  expect(address(254)).toHaveLength(254);
+  expect(validEmail(address(254))).toBe(true);
+  expect(validEmail(address(255))).toBe(false);
+});
+
+test.each([
+  ["NUL", "\u0000"],
+  ["U+0001", "\u0001"],
+  ["escape", "\u001b"],
+  ["U+001F", "\u001f"],
+  ["DEL", "\u007f"]
+])("validEmail rejects the control character %s anywhere", (_, c) => {
+  expect(validEmail(`${c}ab@example.com`)).toBe(false);
+  expect(validEmail(`a${c}b@example.com`)).toBe(false);
+  expect(validEmail(`ab@exa${c}mple.com`)).toBe(false);
+  expect(validEmail(`ab@example.c${c}om`)).toBe(false);
 });
 
 test("validEmail rejects non-strings", () => {
